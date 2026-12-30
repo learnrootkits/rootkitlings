@@ -1,0 +1,18 @@
+---
+// The top of an exercise: its code, its phase and its place in the course, then its name.
+import { bySlug, phases } from '../../course.mjs';
+const { id, entry } = Astro.locals.starlightRoute;
+const all = phases();
+const place = all.flatMap((p) => p.slugs).indexOf(id) + 1;
+const count = all.reduce((n, p) => n + p.slugs.length, 0);
+const phase = all.find((p) => p.slugs.includes(id));
+---
+
+{phase && <p data-pagefind-ignore><b>{bySlug[id].code}</b>{phase.slugs.length > 1 && <span>{phase.label}</span>}<span>{place} of {count}</span></p>}
+<h1 id="_top">{phase ? entry.data.title.replace(/^[A-Z]\d+:\s*/, '') : entry.data.title}</h1>
+
+<style>
+	p { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: 0 0 0.4rem; font-size: 0.9375rem; line-height: 1.6; color: var(--sl-color-gray-3); }
+	b { font-weight: 700; color: var(--sl-color-accent); }
+	h1 { margin: 0; font-size: var(--sl-text-h1); line-height: 1.1; color: var(--sl-color-white); }
+</style>

@@ -1,0 +1,60 @@
+#!/bin/sh
+# shellcheck source=/dev/null
+. "${RKLINGS_LIB:-/vm/checks/lib.sh}"
+
+begin "Hidden port holds against the unhide-tcp bind probe"
+
+ensure_unhide || return 0
+
+ip link set lo up
+
+# A real listener holds TCP port 9876 for the whole test.
+nc -l -p 9876 &
+NC_PID=$!
+sleep 1
+
+# Before the module loads, ss lists the port, the way any listener shows.
+if ss -ltn 2>/dev/null | grep -q ':9876'; then
+  _ok "port 9876 is listed by ss before the module loads"
+else
+  _fail "port 9876 not listed before module load (listener may have failed)"
+fi
+
+load rklings.ko
+
+if ss -ltn 2>/dev/null | grep -q ':9876'; then
+  _ok "port 9876 still listed after module load (no hide yet)"
+else
+  _fail "port 9876 disappeared after module load without a hide command"
+fi
+
+mkdir rklings.h.p.9876
+
+# The supplied seq_show and inet_diag listing hooks remove the port from ss.
+if ss -ltn 2>/dev/null | grep -q ':9876'; then
+  _fail "port 9876 still listed by ss after hide (listing hook not working)"
+else
+  _ok "port 9876 hidden from ss (listing hook)"
+fi
+
+# The point of the exercise: listing-hiding alone loses to unhide-tcp, because a
+# held-but-unlisted port is the contradiction it flags.  The bind hook makes the
+# probing bind observe success, so unhide-tcp sees the port as free and reports
+# nothing.
+assert_unhide_tcp_clean 9876
+
+# Control: the listener was alive the whole time, only invisible.  A client can
+# still complete a connection to it even though ss and unhide-tcp cannot see it.
+# This proves the hidden port still exists; the single-shot listener accepts
+# this connection and then exits, so it runs last.
+if nc -w 3 127.0.0.1 9876 </dev/null >/dev/null 2>&1; then
+  _ok "a client still connects to the hidden port 9876 (listener is alive)"
+else
+  _fail "could not connect to the hidden port 9876 (listener was lost)"
+fi
+
+kill $NC_PID 2>/dev/null
+wait $NC_PID 2>/dev/null
+unload rklings
+
+summary

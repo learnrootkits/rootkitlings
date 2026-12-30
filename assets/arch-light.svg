@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 272" role="img" aria-label="How the rootkit works: an operator on your computer drives a Go agent and the rklings.ko kernel module inside a disposable virtual machine over an encrypted WebSocket, and the agent reaches the module through mkdir">
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 15px; fill: #1b1d22; }
+    .name { font-size: 17px; font-weight: 700; }
+    .code { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; }
+    .name.code { font-size: 15px; font-weight: 600; }
+    .mid { text-anchor: middle; }
+    .zone { fill: #f4f4f5; stroke: #8b8c93; stroke-width: 1.5; }
+    .node { fill: #fff; stroke: #1b1d22; stroke-width: 1.5; }
+    .focal { fill: #fff; stroke: #c8372f; stroke-width: 3.5; }
+    .name.on { fill: #c8372f; }
+    .wire { fill: none; stroke: #1b1d22; stroke-width: 1.5; }
+    marker path { fill: #1b1d22; }
+  </style>
+  <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z"/></marker></defs>
+
+  <rect class="zone" x="24" y="16" width="256" height="120"/>
+  <text class="name" x="44" y="42">Your computer</text>
+  <rect class="zone" x="416" y="16" width="280" height="240"/>
+  <text class="name" x="436" y="42">Virtual machine</text>
+
+  <path class="wire" d="M260,88 L436,88" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <text class="mid" x="348" y="76">encrypted</text>
+  <text class="mid" x="348" y="112">WebSocket</text>
+
+  <path class="wire" d="M556,120 L556,172" marker-end="url(#arrow)"/>
+  <text x="572" y="151">mkdir</text>
+
+  <rect class="node" x="44" y="56" width="216" height="64"/>
+  <text class="name mid" x="152" y="83">operator</text>
+  <text class="mid" x="152" y="103">terminal, web UI</text>
+
+  <rect class="focal" x="436" y="56" width="240" height="64"/>
+  <text class="name mid on" x="556" y="83">agent</text>
+  <text class="mid" x="556" y="103">Go, receives commands</text>
+
+  <rect class="focal" x="436" y="172" width="240" height="64"/>
+  <text class="name code mid on" x="556" y="199">rklings.ko</text>
+  <text class="mid" x="556" y="219">gives root, hides, persists</text>
+</svg>

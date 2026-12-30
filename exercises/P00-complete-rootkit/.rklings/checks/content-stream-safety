@@ -1,0 +1,41 @@
+#!/bin/sh
+# P00: the default content filter hides the module name in file reads without
+# corrupting unrelated content or non-file streams.  wait_agent runs first so
+# the assertion does not race the agent deploy that installs the default
+# "rklings" content filter.
+# shellcheck source=/dev/null
+. "${RKLINGS_LIB:-/vm/checks/lib.sh}"
+
+begin "P00: content filter stream safety"
+
+wait_agent
+
+rk="rklin$(printf gs)"
+sample=/tmp/p00-content-filter
+
+# Set the content filter for the module name explicitly rather than relying on
+# the deploy-time default, so the assertion is deterministic.  The local mkdir
+# covert channel reaches the loaded module directly (wait_agent confirmed it).
+mkdir "${rk}.h.c.${rk}" 2>/dev/null
+
+printf '%s\nvisible\n' "$rk" > "$sample"
+if grep -q "$rk" "$sample"; then
+	_fail "module name was not filtered from a regular-file read"
+else
+	_ok "module name filtered from a regular-file read"
+fi
+if grep -q '^visible$' "$sample"; then
+	_ok "unrelated content preserved"
+else
+	_fail "filtering damaged unrelated content"
+fi
+rm -f "$sample"
+
+actual=$(printf '%s\n' "$rk" | { IFS= read -r line; printf '%s' "$line"; })
+if [ "$actual" = "$rk" ]; then
+	_ok "non-file pipe stream left unmodified"
+else
+	_fail "content filter modified a pipe stream"
+fi
+
+summary

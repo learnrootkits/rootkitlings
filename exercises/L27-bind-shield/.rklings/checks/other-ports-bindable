@@ -1,0 +1,82 @@
+#!/bin/sh
+# shellcheck source=/dev/null
+. "${RKLINGS_LIB:-/vm/checks/lib.sh}"
+
+begin "Non-targeted ports bind and probe normally"
+
+ensure_unhide || return 0
+
+ip link set lo up
+
+# 9876 is the hidden target.  9877 is a second real listener that is never
+# hidden, the control that proves the hooks are scoped to the target port.
+nc -l -p 9876 &
+NC1_PID=$!
+nc -l -p 9877 &
+NC2_PID=$!
+sleep 1
+
+if ss -ltn 2>/dev/null | grep -q ':9876' && ss -ltn 2>/dev/null | grep -q ':9877'; then
+  _ok "both listeners are visible before the hide command"
+else
+  _fail "a listener failed to start"
+fi
+
+load rklings.ko
+
+mkdir rklings.h.p.9876
+
+# The target port is hidden and held clean against unhide-tcp.
+if ss -ltn 2>/dev/null | grep -q ':9876'; then
+  _fail "port 9876 still listed after hide"
+else
+  _ok "port 9876 is hidden from ss"
+fi
+assert_unhide_tcp_clean 9876
+
+# The non-target listener is untouched: the listing hooks leave it in ss and the
+# bind hook does not lie about it, so unhide-tcp finds nothing hidden about it.
+if ss -ltn 2>/dev/null | grep -q ':9877'; then
+  _ok "non-target port 9877 stays listed in ss"
+else
+  _fail "non-target port 9877 was hidden from ss"
+fi
+assert_unhide_tcp_clean 9877
+
+# A normal process can still bind a different free port: the bind hook returns
+# the real result for a port that is not a target, so a fresh bind to the free
+# port 9878 succeeds, the way it would with no module loaded.
+if python3 - 9878 <<'PY' >/dev/null 2>&1
+import socket, sys
+s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+s.bind(("", int(sys.argv[1])))
+PY
+then
+  _ok "a normal process still binds a free non-target port 9878"
+else
+  _fail "could not bind free non-target port 9878 (bind path broken)"
+fi
+
+# The bind hook must not leak its fake success to ports it was never told to
+# hide: a fresh bind to the held non-target port 9877 must still fail with the
+# real "address already in use".  A plain socket sets no SO_REUSEPORT, so the
+# bind raises EADDRINUSE when the real listener holds the port, and exits
+# non-zero.  If the hook wrongly rewrote the result, the bind would succeed and
+# exit zero.
+if python3 - 9877 <<'PY' >/dev/null 2>&1
+import socket, sys
+s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+s.bind(("", int(sys.argv[1])))
+PY
+then
+  _fail "binding held non-target port 9877 succeeded (hook leaked its lie)"
+else
+  _ok "binding held non-target port 9877 still fails (hook is scoped)"
+fi
+
+kill $NC1_PID $NC2_PID 2>/dev/null
+wait $NC1_PID 2>/dev/null
+wait $NC2_PID 2>/dev/null
+unload rklings
+
+summary

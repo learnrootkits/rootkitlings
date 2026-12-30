@@ -1,0 +1,39 @@
+---
+// One click changes between light and dark, as on learnrootkits.com. The system decides until the reader does.
+// Starlight's own ThemeProvider reads the choice before the page is drawn.
+---
+
+<button class="theme" type="button" aria-label="Change between light and dark">
+	<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5" /></svg>
+	<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" /></svg>
+</button>
+
+<script>
+	const key = 'starlight-theme';
+	const root = document.documentElement;
+	const system = matchMedia('(prefers-color-scheme: light)');
+	const saved = () => { try { return localStorage.getItem(key); } catch { return null; } };
+	const buttons = document.querySelectorAll<HTMLButtonElement>('button.theme');
+	function set(theme: string) {
+		root.dataset.theme = theme;
+		for (const b of buttons) b.setAttribute('aria-label', theme === 'dark' ? 'Use the light theme' : 'Use the dark theme');
+	}
+	set(root.dataset.theme!);
+	system.addEventListener('change', () => { if (!saved()) set(system.matches ? 'light' : 'dark'); });
+	for (const b of buttons) b.addEventListener('click', () => {
+		const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+		set(theme);
+		try { localStorage.setItem(key, theme); } catch {}
+	});
+</script>
+
+<style>
+	button { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; background: none; color: var(--sl-color-white); cursor: pointer; }
+	button:hover { color: var(--sl-color-accent); }
+	svg { width: 1.3rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+	/* The icon ends where the page does, unless the button of the menu is next to it. */
+	:global(:root:not([data-has-sidebar])) button { margin-inline-end: -0.6rem; }
+	/* The icon shows the theme that a click gives. */
+	:global([data-theme='light']) .sun, :global([data-theme='dark']) .moon { display: none; }
+	@media (scripting: none) { button { display: none; } }
+</style>

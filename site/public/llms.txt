@@ -1,0 +1,15 @@
+# Rootkitlings
+
+> Build a Linux kernel rootkit one mechanism at a time: 35 hands-on exercises, rustlings style, that run in a disposable virtual machine. For education and authorized testing only.
+
+## Start here
+- [Get started](https://rootkitlings.com/start/)
+
+Each exercise stages a small workspace of files to complete, then checks your work in a VM. Work through them in order.
+
+## Related
+- [The Rootkit Book](https://book.learnrootkits.com/): the written companion.
+- [Project home](https://learnrootkits.com/)
+- [Source](https://github.com/learnrootkits/rootkitlings)
+
+The full exercise list is in the sitemap: https://rootkitlings.com/sitemap-index.xml

@@ -1,0 +1,47 @@
+#!/bin/sh
+# shellcheck source=/dev/null
+. "${RKLINGS_LIB:-/vm/checks/lib.sh}"
+
+begin "Verify durable mode after a real reboot"
+
+before=$(cat /root/p00-connections-before-reboot 2>/dev/null)
+case "$before" in ''|*[!0-9]*) before=0 ;; esac
+after=$before
+attempt=0
+while [ "$attempt" -lt 30 ]; do
+    after=$(send_connections)
+    case "$after" in ''|*[!0-9]*) after=0 ;; esac
+    [ "$after" -gt "$before" ] && break
+    attempt=$((attempt + 1))
+    sleep 1
+done
+if [ "$after" -gt "$before" ]; then
+    _ok "agent established a new callback after reboot"
+else
+    _fail "agent did not reconnect after reboot"
+fi
+
+# No systemctl assertion: once the agent deploys it conceals its own unit, which
+# blinds systemctl.  Durability across the reboot is proven by the fresh callback
+# above and the PING below, which is what "the implant came back" actually means.
+assert_exists /usr/libexec/systemd-kerneld
+# No /sys/module/rklings assertion: the reloaded module auto-cloaks on deploy,
+# so authentic hiding keeps its sysfs entry absent.  The implant being alive
+# while cloaked is proven above (a fresh callback after reboot) and below (PING).
+assert_absent /rklings/rklings.ko
+
+resp=$(send_cmd "PING")
+case "$resp" in
+    PONG*) _ok "restarted agent responds to PING" ;;
+    *) _fail "restarted agent did not respond: $resp" ;;
+esac
+
+resp=$(send_cmd "UNPERSIST")
+case "$resp" in
+    OK*) _ok "UNPERSIST removed durable mode" ;;
+    *) _fail "UNPERSIST failed: $resp" ;;
+esac
+assert_absent /usr/libexec/systemd-kerneld
+assert_absent /etc/systemd/system/systemd-kerneld.service
+
+summary

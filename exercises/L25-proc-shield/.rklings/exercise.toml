@@ -1,0 +1,45 @@
+schema_version = 2
+id = "proc-shield"
+title = "Hide a PID from direct /proc access"
+stage = "tradecraft"
+kind = "lesson"
+vm_user = "student"
+tradecraft = ["concealment", "anti-forensics"]
+difficulty = "standard"
+prerequisites = ["anti-forensics"]
+teaches = ["proc-instantiate-hooking", "direct-proc-concealment", "unhide-evasion"]
+requires = ["getdents-interception"]
+
+[workspace]
+mode = "project"
+files = ["Kbuild", "main.c"]
+editable = ["main.c"]
+build = "."
+
+[run]
+stage = ["kernel"]
+load = ["kernel"]
+
+
+[verification]
+load_kernel = true
+timeout_seconds = 240
+tools = ["module-load-test"]
+
+[[verification.cases]]
+id = "hide-pid-from-proc"
+label = "Hidden PID vanishes from direct /proc access and unhide"
+expect_build = "pass"
+check = "exercises/L25-proc-shield/.rklings/checks/hide-pid-from-proc"
+
+[[verification.cases]]
+id = "unhide-pid-reappears"
+label = "Unhidden PID reappears to unhide"
+expect_build = "pass"
+check = "exercises/L25-proc-shield/.rklings/checks/unhide-pid-reappears"
+
+[[verification.cases]]
+id = "other-pids-visible"
+label = "Non-targeted PIDs remain visible"
+expect_build = "pass"
+check = "exercises/L25-proc-shield/.rklings/checks/other-pids-visible"

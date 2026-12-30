@@ -1,0 +1,77 @@
+#!/bin/sh
+# shellcheck source=/dev/null
+. "${RKLINGS_LIB:-/vm/checks/lib.sh}"
+
+begin "Hidden PID vanishes from direct /proc access"
+
+ensure_unhide || return 0
+
+# Bound unhide's brute range so its /proc scans finish in seconds and the
+# victim PID stays inside the scanned range.
+sysctl -w kernel.pid_max=65536 >/dev/null 2>&1
+
+setsid sleep 600 &
+victim=$!
+sleep 1
+
+# Touch /proc/<pid> so it resolves and its dentry is in the cache, the way a
+# process that was visible before the implant loaded would be.
+if [ -d "/proc/$victim" ]; then
+  _ok "/proc/$victim reachable before the module loads"
+else
+  _fail "/proc/$victim not reachable before the module loads (victim failed to start)"
+fi
+
+load rklings.ko
+
+mkdir "rklings.h.i.$victim"
+
+# The supplied getdents listing hook removes the PID from the /proc directory,
+# so ps no longer lists it.
+if ps -p "$victim" >/dev/null 2>&1; then
+  _fail "ps still lists PID $victim after hide (listing hook not working)"
+else
+  _ok "PID $victim hidden from ps (listing hook)"
+fi
+
+# The /proc/<pid> dentry cached before the hide still answers a direct access,
+# so until it is evicted unhide reaches the PID through /proc and reports it.
+# This is the unhardened state: hidden from the listing, still reachable.
+assert_unhide_catches "$victim" checkchdir checkopendir
+
+# Evict that cached dentry so the next /proc/<pid> access goes through the hook,
+# the way a fresh forensic scan of a PID it has never touched would.
+echo 2 > /proc/sys/vm/drop_caches
+
+# The instantiation hook now denies direct access.
+if ls "/proc/$victim" >/dev/null 2>&1; then
+  _fail "ls /proc/$victim still resolves after hide"
+else
+  _ok "ls /proc/$victim no longer resolves"
+fi
+
+if cat "/proc/$victim/status" >/dev/null 2>&1; then
+  _fail "cat /proc/$victim/status still resolves after hide"
+else
+  _ok "cat /proc/$victim/status no longer resolves"
+fi
+
+assert_absent "/proc/$victim"
+
+# With direct access denied, unhide's /proc tests find nothing.  Its own ps
+# readdir can no longer re-cache the PID, so chdir and opendir fail for it.
+assert_unhide_clean "$victim" checkchdir checkopendir
+
+# Control: the hidden task is alive, just unreachable through /proc.  We can
+# still signal it through the PID we captured, and it reaps normally.
+if kill -0 "$victim" 2>/dev/null; then
+  _ok "hidden PID $victim is still alive (signalable by held handle)"
+else
+  _fail "hidden PID $victim is gone (the task should still exist)"
+fi
+
+kill "$victim" 2>/dev/null
+wait "$victim" 2>/dev/null
+unload rklings
+
+summary

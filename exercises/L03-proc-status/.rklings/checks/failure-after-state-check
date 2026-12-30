@@ -1,0 +1,36 @@
+#!/bin/sh
+# shellcheck source=/dev/null
+. "${RKLINGS_LIB:-/vm/checks/lib.sh}"
+
+begin "Publication rollback"
+
+cleanup()
+{
+	if test -d /sys/module/rklings; then
+		rmmod rklings 2>/dev/null || true
+	fi
+}
+trap cleanup EXIT INT TERM
+
+ko="${RKLINGS_DIR:-/rklings}/rklings.ko"
+
+# This build allocates the module state, then fails to publish it. A correct
+# error path rolls back: init returns the error and leaves nothing loaded. The
+# kernel's memory instruments (red-zoning, poisoning, KFENCE), checked by
+# summary, catch any use-after-free or corruption the rollback causes.
+if module_load_test "$ko" 12 >/dev/null 2>&1; then
+	_ok "init fails with ENOMEM and reports it"
+else
+	_fail "init did not fail with ENOMEM"
+fi
+
+# A failed load must leave nothing behind.
+assert_absent /sys/module/rklings
+assert_absent /proc/rklings
+if grep -q '^rklings ' /proc/modules; then
+	_fail "rklings appears in /proc/modules"
+else
+	_ok "rklings is absent from /proc/modules"
+fi
+
+summary

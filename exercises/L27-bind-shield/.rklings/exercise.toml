@@ -1,0 +1,45 @@
+schema_version = 2
+id = "bind-shield"
+title = "Hold a hidden TCP port against the unhide-tcp bind probe"
+stage = "tradecraft"
+kind = "lesson"
+vm_user = "student"
+tradecraft = ["concealment", "anti-forensics"]
+difficulty = "standard"
+prerequisites = ["pid-syscall-shield"]
+teaches = ["bind-interception", "port-probe-evasion"]
+requires = ["tcp-port-hiding"]
+
+[workspace]
+mode = "project"
+files = ["Kbuild", "main.c"]
+editable = ["main.c"]
+build = "."
+
+[run]
+stage = ["kernel"]
+load = ["kernel"]
+
+
+[verification]
+load_kernel = true
+timeout_seconds = 240
+tools = ["module-load-test"]
+
+[[verification.cases]]
+id = "hold-port-from-unhide-tcp"
+label = "Hidden port holds against the unhide-tcp bind probe"
+expect_build = "pass"
+check = "exercises/L27-bind-shield/.rklings/checks/hold-port-from-unhide-tcp"
+
+[[verification.cases]]
+id = "unhide-tcp-port-reappears"
+label = "Unhidden port reappears to ss and unhide-tcp"
+expect_build = "pass"
+check = "exercises/L27-bind-shield/.rklings/checks/unhide-tcp-port-reappears"
+
+[[verification.cases]]
+id = "other-ports-bindable"
+label = "Non-targeted ports bind and probe normally"
+expect_build = "pass"
+check = "exercises/L27-bind-shield/.rklings/checks/other-ports-bindable"

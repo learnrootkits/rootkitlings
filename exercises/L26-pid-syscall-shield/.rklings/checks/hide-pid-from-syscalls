@@ -1,0 +1,72 @@
+#!/bin/sh
+# shellcheck source=/dev/null
+. "${RKLINGS_LIB:-/vm/checks/lib.sh}"
+
+begin "Hidden PID vanishes from the PID-targeting syscalls and unhide"
+
+ensure_unhide || return 0
+
+# Bound unhide's scan range so its sys and brute passes finish in seconds and
+# the victim PID stays inside the scanned range.
+sysctl -w kernel.pid_max=65536 >/dev/null 2>&1
+
+setsid sleep 600 &
+victim=$!
+sleep 1
+
+# Before the module loads, the victim answers kill and the scheduler calls, the
+# way any live process does.
+if kill -0 "$victim" 2>/dev/null; then
+  _ok "kill -0 $victim answers before the module loads"
+else
+  _fail "kill -0 $victim fails before the module loads (victim failed to start)"
+fi
+
+load rklings.ko
+
+mkdir "rklings.h.i.$victim"
+
+# The supplied getdents listing hook and proc hook remove the PID from ps and
+# deny direct /proc access.  Evict the cached dentry so /proc goes through the
+# proc hook, the way a fresh forensic scan of an untouched PID would.
+echo 2 > /proc/sys/vm/drop_caches
+
+if ps -p "$victim" >/dev/null 2>&1; then
+  _fail "ps still lists PID $victim after hide (listing hook not working)"
+else
+  _ok "PID $victim hidden from ps (listing hook)"
+fi
+
+# The new signal hook makes pid_task return NULL for the hidden PID, so a bare
+# existence probe with kill(pid, 0) reports ESRCH, the same probe unhide uses.
+if err=$(kill -0 "$victim" 2>&1); then
+  _fail "kill -0 $victim still succeeds while hidden (signal hook not denying)"
+else
+  case "$err" in
+    *"No such process"*)
+      _ok "kill -0 $victim reports ESRCH while hidden (signal hook)" ;;
+    *)
+      _fail "kill -0 $victim failed but not with ESRCH: $err" ;;
+  esac
+fi
+
+# With both syscall vectors closed (and the carried proc hook closing direct
+# /proc access), unhide's sys and /proc tests all come back clean.
+assert_unhide_clean "$victim" checkchdir checkopendir sys
+
+# Control: the hidden task was alive the whole time, only unreachable by PID
+# number.  Unhide it so the signal hook stops denying, then it answers again and
+# reaps normally.  This proves the process still existed while it was hidden.
+mkdir "rklings.u.i.$victim"
+
+if kill -0 "$victim" 2>/dev/null; then
+  _ok "PID $victim answers kill -0 again after unhide (it was alive all along)"
+else
+  _fail "PID $victim is gone after unhide (the task should still exist)"
+fi
+
+kill "$victim" 2>/dev/null
+wait "$victim" 2>/dev/null
+unload rklings
+
+summary

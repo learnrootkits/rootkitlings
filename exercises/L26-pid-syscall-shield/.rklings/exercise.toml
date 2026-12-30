@@ -1,0 +1,45 @@
+schema_version = 2
+id = "pid-syscall-shield"
+title = "Hide a PID from the PID-targeting syscalls"
+stage = "tradecraft"
+kind = "lesson"
+vm_user = "student"
+tradecraft = ["concealment", "anti-forensics"]
+difficulty = "standard"
+prerequisites = ["proc-shield"]
+teaches = ["pid-resolver-hooking", "signal-path-hooking"]
+requires = ["direct-proc-concealment"]
+
+[workspace]
+mode = "project"
+files = ["Kbuild", "main.c"]
+editable = ["main.c"]
+build = "."
+
+[run]
+stage = ["kernel"]
+load = ["kernel"]
+
+
+[verification]
+load_kernel = true
+timeout_seconds = 240
+tools = ["module-load-test"]
+
+[[verification.cases]]
+id = "hide-pid-from-syscalls"
+label = "Hidden PID vanishes from kill and the scheduler syscalls"
+expect_build = "pass"
+check = "exercises/L26-pid-syscall-shield/.rklings/checks/hide-pid-from-syscalls"
+
+[[verification.cases]]
+id = "unhide-pid-reappears"
+label = "Unhidden PID answers the PID syscalls again"
+expect_build = "pass"
+check = "exercises/L26-pid-syscall-shield/.rklings/checks/unhide-pid-reappears"
+
+[[verification.cases]]
+id = "other-pids-visible"
+label = "Non-targeted PIDs still answer the PID syscalls"
+expect_build = "pass"
+check = "exercises/L26-pid-syscall-shield/.rklings/checks/other-pids-visible"

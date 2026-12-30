@@ -1,0 +1,165 @@
+---
+// The course as a board of blocks, one for each exercise, in the order of course.toml. Hover shows an exercise, click opens it.
+import { phases, bySlug } from '../../course.mjs';
+import { preview } from '../../previews.mjs';
+
+const slugs: string[] = phases().flatMap((p) => p.slugs);
+const all = slugs.map((slug) => ({ slug, code: bySlug[slug].code, name: bySlug[slug].title.replace(/^[A-Z]\d+:\s*/, ''), ...preview(slug) }));
+
+// Rows of 8. The first exercise is the block at the front, and the last one is at the back.
+// A block is one unit wide. One unit is C pixels to the side and C / 2 down.
+const C = 44, LONG = 8, WIDE = Math.ceil(all.length / LONG), LAST = all.length - 1;
+// A milestone stands higher than a lesson, and the last two are the tallest.
+const high = (i: number) => (i < 0 ? 0 : i === LAST ? 66 : i === LAST - 1 ? 40 : /^[MD]/.test(all[i].code) ? 21 : 16);
+const X = WIDE * C + 6, Y = 84, W = (LONG + WIDE) * C + 12, H = Y + ((LONG + WIDE) * C) / 2 + 24;
+type Point = [number, number];
+const at = (x: number, y: number, z = 0): Point => [X + (x - y) * C, Y + ((x + y) * C) / 2 - z];
+const line = (...points: Point[]) => `M${points.map((p) => p.join()).join('L')}`;
+const down = ([x, y]: Point, z: number): Point => [x, y + z];
+
+const blocks = all.map(({ code }, i) => {
+	const x = LONG - 1 - (i % LONG), y = WIDE - 1 - Math.floor(i / LONG), z = high(i);
+	const [a, b, c, d] = [at(x, y, z), at(x + 1, y, z), at(x + 1, y + 1, z), at(x, y + 1, z)];
+	// How much of each side shows above the blocks in front of it. A higher block in front hides a part of the top.
+	const left = z - high(i - LONG), right = z - high(i % LONG ? i - 1 : -1);
+	return {
+		i, code, depth: x + y, label: at(x + 0.5, y + 0.5, z),
+		shape: `${line(a, b, down(b, z), down(c, z), down(d, z), d)}Z`,
+		edges: line(d, c, b) + line(c, down(c, z)),
+		// The part of the block that is seen. These areas don't overlap, and they stay in place when a block rises.
+		hit: `${line(a, b, down(b, right), down(c, right), down(c, left), down(d, left), d)}Z`,
+	};
+});
+// `code` in a sentence of a README
+const parts = (text: string) => text.split(/`([^`]+)`/);
+---
+
+<div class="course">
+	<div class="map">
+	<svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label={`The ${all.length} exercises`}>
+		<g class="blocks" aria-hidden="true">
+			{blocks.toSorted((p, q) => p.depth - q.depth).map(({ i, code, shape, edges, label }) => (
+				<g class:list={['block', { on: !i, now: !i }]} data-i={i}><path d={shape} /><path class="edges" d={edges} /><text transform={`matrix(.894 .447 -.894 .447 ${label})`} y="6">{code}</text></g>
+			))}
+		</g>
+		<g class="hits">{blocks.map(({ i, hit }) => <a href={`/${all[i].slug}/`} aria-label={`${all[i].code}: ${all[i].name}`} aria-describedby={`say-${i}`}><path d={hit} /></a>)}</g>
+	</svg>
+	<p class="hint"><span class="mouse">Point at a block. Click to open it.</span><span class="touch">Tap a block. Tap again to open it.</span></p>
+	</div>
+	<div class="window">
+		{all.map(({ slug, code, name, mission, lines }, i) => (
+			<div class:list={['scene', { now: !i }]}>
+				<h2><span class="code">{code}</span><a href={`/${slug}/`}>{name}</a><span class="count">{i + 1} of {all.length}</span></h2>
+				<p id={`say-${i}`}>{parts(mission).map((part, n) => (n % 2 ? <code>{part}</code> : part))}</p>
+				{lines.length > 0 && <pre>{lines.map(({ text, typed }) => <span class={typed ? undefined : 'out'}>{text}{'\n'}</span>)}</pre>}
+			</div>
+		))}
+	</div>
+</div>
+
+<script>
+	const course = document.querySelector<HTMLElement>('.course');
+	if (course) {
+		const blocks = [...course.querySelectorAll<SVGGElement>('.block')];
+		const links = [...course.querySelectorAll<SVGAElement>('.hits a')];
+		const scenes = [...course.querySelectorAll('.scene')];
+		let now = 0, tapped = -1, touch = false;
+		const under = (e: Event) => links.indexOf((e.target as Element).closest('a') as unknown as SVGAElement);
+
+		// The blocks up to this one are the rootkit so far.
+		function show(i: number) {
+			if (i < 0) return;
+			now = i;
+			for (const b of blocks) { b.classList.toggle('on', +b.dataset.i! <= i); b.classList.toggle('now', +b.dataset.i! === i); }
+			scenes.forEach((s, n) => s.classList.toggle('now', n === i));
+			links.forEach((a, n) => a.setAttribute('tabindex', n === i ? '0' : '-1'));
+		}
+		show(0);
+
+		// The listeners are not on the group of links, because that would make it a tab stop in Chrome.
+		course.addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') show(under(e)); });
+		course.addEventListener('focusin', (e) => show(under(e)));
+		// The first tap on a block shows it, and the second one opens it.
+		course.addEventListener('pointerdown', (e) => { touch = e.pointerType === 'touch'; });
+		course.addEventListener('pointercancel', () => { touch = false; });
+		course.addEventListener('click', (e) => {
+			const i = under(e);
+			if (touch && i >= 0 && i !== tapped) { e.preventDefault(); tapped = i; show(i); }
+			touch = false;
+		});
+		course.addEventListener('keydown', (e) => {
+			const last = links.length - 1;
+			const to = { ArrowRight: now + 1, ArrowDown: now + 1, ArrowLeft: now - 1, ArrowUp: now - 1, Home: 0, End: last }[e.key];
+			if (to === undefined || under(e) < 0 || e.ctrlKey || e.metaKey || e.altKey) return;
+			e.preventDefault();
+			links[(to + links.length) % links.length].focus();
+		});
+	}
+</script>
+
+<style>
+	/* One frame: the board, and what the chosen block is about. */
+	.course { display: grid; border: 4px solid var(--sl-color-white); }
+	.map { min-width: 0; padding: 1.25rem; }
+	svg { display: block; width: 100%; height: auto; overflow: visible; -webkit-tap-highlight-color: transparent; user-select: none; }
+	.blocks { stroke: var(--sl-color-white); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
+	.block { transition: transform 0.45s linear(0, 0.27 9%, 0.72 20%, 1 31%, 1.05 39%, 1.045 47%, 1.005 64%, 1); }
+	.block path { fill: var(--sl-color-black); }
+	.block .edges { fill: none; stroke-width: 1.4; }
+	.block text { font: 700 17px var(--sl-font); text-anchor: middle; fill: var(--sl-color-white); stroke: none; }
+	.on path:not(.edges) { fill: var(--red); }
+	.on text { fill: #fff; }
+	.block.now { transform: translateY(-9px); }
+	.hits path { fill: transparent; cursor: pointer; }
+	/* The focused block is ink, because a red ring doesn't show between red blocks. */
+	.hits a { outline: none; }
+	.course:has(.hits a:focus-visible) .now path:not(.edges) { fill: var(--sl-color-white); }
+	.course:has(.hits a:focus-visible) .now .edges { stroke: var(--sl-color-black); }
+	.course:has(.hits a:focus-visible) .block.now text { fill: var(--sl-color-black); }
+
+	.hint { margin: 0.5rem 0 0; font-size: 0.9375rem; color: var(--sl-color-gray-3); }
+	.touch { display: none; }
+	@media (hover: none) { .mouse { display: none; } .touch { display: inline; } }
+	@media (scripting: none) { .hint { visibility: hidden; } }
+
+	/* All the previews are in the same place, so the window keeps the size of the largest one. */
+	.window { display: grid; min-width: 0; border-top: 4px solid var(--sl-color-white); }
+	@media (min-width: 48rem) {
+		.course { grid-template-columns: minmax(0, 13fr) minmax(0, 12fr); }
+		.map { display: flex; flex-direction: column; justify-content: space-between; }
+		.map svg { max-height: calc(100vh - 29.5rem); min-height: 12rem; }
+		.window { border-top: 0; border-inline-start: 4px solid var(--sl-color-white); }
+	}
+	.scene { grid-area: 1 / 1; min-width: 0; visibility: hidden; }
+	.scene.now { visibility: visible; }
+	h2 { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.7rem 1.25rem; border-bottom: 2px solid var(--sl-color-white); font-size: 1.125rem; font-weight: 700; line-height: 1.35; color: var(--sl-color-white); }
+	h2 a { color: inherit; text-decoration: none; }
+	h2 a:hover { color: var(--sl-color-accent); }
+	.code, .count { font-weight: 400; color: var(--sl-color-gray-3); white-space: nowrap; }
+	.count { margin-inline-start: auto; font-size: 0.9375rem; }
+	.scene p { padding: 0.8rem 1.25rem 0; font-size: 1rem; line-height: 1.5; color: var(--sl-color-white); }
+	p code { font-family: var(--sl-font-mono); font-weight: 600; font-size: 0.9em; }
+	pre { margin: 0; padding: 0.75rem 1.25rem 1rem; font: 0.8125rem/1.6 var(--sl-font-mono); color: var(--sl-color-gray-3); white-space: pre-wrap; overflow-wrap: anywhere; }
+	.out { font-weight: 600; color: var(--sl-color-accent); }
+
+	@media (max-width: 40rem) {
+		.map { padding: 0.6rem 0.75rem; }
+		.map svg { max-height: max(10rem, calc(100vh - 42.5rem)); }
+		.hint { margin-top: 0.25rem; }
+		.scene p { font-size: 0.9375rem; }
+		h2 { padding-block: 0.5rem; font-size: 1.0625rem; }
+		h2 { padding-inline: 0.9rem; }
+		.count, pre { display: none; }
+		.scene p { padding-bottom: 0.9rem; }
+		.scene p, pre { padding-inline: 0.9rem; }
+		pre { font-size: 0.75rem; }
+	}
+	/* A short window, such as a small laptop */
+	@media (min-width: 48rem) and (max-height: 50rem) {
+		.map { padding: 0.9rem 1.25rem; }
+		.scene p { padding-top: 0.6rem; font-size: 0.9375rem; line-height: 1.45; }
+		pre { padding-block: 0.5rem 0.6rem; font-size: 0.75rem; line-height: 1.45; }
+		h2 { padding-block: 0.5rem; }
+	}
+	@media (prefers-reduced-motion: reduce) { .block { transition: none; } }
+</style>

@@ -1,0 +1,46 @@
+#!/bin/sh
+# shellcheck source=/dev/null
+. "${RKLINGS_LIB:-/vm/checks/lib.sh}"
+
+begin "Unhidden port reappears to ss and unhide-tcp"
+
+ensure_unhide || return 0
+
+ip link set lo up
+
+nc -l -p 9876 &
+NC_PID=$!
+sleep 1
+
+load rklings.ko
+
+mkdir rklings.h.p.9876
+
+# Setup: the port is hidden from ss and held clean against unhide-tcp.
+if ss -ltn 2>/dev/null | grep -q ':9876'; then
+  _fail "port 9876 still listed after hide (setup failed)"
+else
+  _ok "port 9876 is hidden from ss (setup confirmed)"
+fi
+assert_unhide_tcp_clean 9876
+
+mkdir rklings.u.p.9876
+
+# After the unhide command the listing hooks stop trimming the port and the bind
+# hook stops lying about it, so ss lists it again, just like a port that was
+# never hidden.
+if ss -ltn 2>/dev/null | grep -q ':9876'; then
+  _ok "port 9876 reappears in ss after the unhide command"
+else
+  _fail "port 9876 still missing from ss after the unhide command"
+fi
+
+# A port that ss lists is not a contradiction, so unhide-tcp is clean about it
+# again.
+assert_unhide_tcp_clean 9876
+
+kill $NC_PID 2>/dev/null
+wait $NC_PID 2>/dev/null
+unload rklings
+
+summary

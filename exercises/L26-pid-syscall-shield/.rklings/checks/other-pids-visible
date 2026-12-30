@@ -1,0 +1,62 @@
+#!/bin/sh
+# shellcheck source=/dev/null
+. "${RKLINGS_LIB:-/vm/checks/lib.sh}"
+
+begin "Non-targeted PIDs still answer the PID syscalls"
+
+ensure_unhide || return 0
+
+sysctl -w kernel.pid_max=65536 >/dev/null 2>&1
+
+setsid sleep 600 &
+v1=$!
+setsid sleep 600 &
+v2=$!
+sleep 1
+
+if kill -0 "$v1" 2>/dev/null && kill -0 "$v2" 2>/dev/null; then
+  _ok "both victims answer kill -0 before hide"
+else
+  _fail "a victim failed to start"
+fi
+
+load rklings.ko
+
+# Hide only the first victim.
+mkdir "rklings.h.i.$v1"
+echo 2 > /proc/sys/vm/drop_caches
+
+# The targeted victim is denied at the resolver and signal paths and clean to
+# unhide's sys and /proc tests.
+if kill -0 "$v1" 2>/dev/null; then
+  _fail "kill -0 $v1 still succeeds after hide"
+else
+  _ok "kill -0 $v1 reports ESRCH after hide"
+fi
+assert_unhide_clean "$v1" checkchdir checkopendir sys
+
+# The non-targeted victim is untouched: the resolver and signal hooks return the
+# real task for it, so it still answers kill, is still listed, and unhide finds
+# nothing hidden about it.
+if kill -0 "$v2" 2>/dev/null; then
+  _ok "kill -0 $v2 still answers (not targeted)"
+else
+  _fail "kill -0 $v2 was denied but $v2 was not targeted"
+fi
+
+if ps -p "$v2" >/dev/null 2>&1; then
+  _ok "ps still lists non-targeted PID $v2"
+else
+  _fail "ps hides non-targeted PID $v2"
+fi
+
+assert_unhide_clean "$v2" checkchdir checkopendir sys
+
+# Unhide the targeted victim so it answers signals again, then reap both.
+mkdir "rklings.u.i.$v1"
+kill "$v1" "$v2" 2>/dev/null
+wait "$v1" 2>/dev/null
+wait "$v2" 2>/dev/null
+unload rklings
+
+summary

@@ -1,0 +1,58 @@
+#!/bin/sh
+# shellcheck source=/dev/null
+. "${RKLINGS_LIB:-/vm/checks/lib.sh}"
+
+begin "Unhidden PID reappears to direct /proc access and unhide"
+
+ensure_unhide || return 0
+
+sysctl -w kernel.pid_max=65536 >/dev/null 2>&1
+
+setsid sleep 600 &
+victim=$!
+sleep 1
+
+# Cache the dentry, then confirm the PID is reachable before hiding.
+if [ -d "/proc/$victim" ]; then
+  _ok "/proc/$victim reachable before hide"
+else
+  _fail "/proc/$victim not reachable before hide (victim failed to start)"
+fi
+
+load rklings.ko
+
+mkdir "rklings.h.i.$victim"
+echo 2 > /proc/sys/vm/drop_caches
+
+# Hidden: direct access denied and unhide clean.
+if ls "/proc/$victim" >/dev/null 2>&1; then
+  _fail "/proc/$victim still resolves while hidden"
+else
+  _ok "/proc/$victim denied while hidden"
+fi
+assert_unhide_clean "$victim" checkchdir checkopendir
+
+mkdir "rklings.u.i.$victim"
+echo 2 > /proc/sys/vm/drop_caches
+
+# Reversed: the lookup resolves again and the PID is visible everywhere, so
+# unhide finds nothing hidden about it.
+if ls "/proc/$victim" >/dev/null 2>&1; then
+  _ok "/proc/$victim resolves again after unhide command"
+else
+  _fail "/proc/$victim still denied after unhide command"
+fi
+
+if ps -p "$victim" >/dev/null 2>&1; then
+  _ok "ps lists PID $victim again after unhide command"
+else
+  _fail "ps still hides PID $victim after unhide command"
+fi
+
+assert_unhide_clean "$victim" checkchdir checkopendir
+
+kill "$victim" 2>/dev/null
+wait "$victim" 2>/dev/null
+unload rklings
+
+summary

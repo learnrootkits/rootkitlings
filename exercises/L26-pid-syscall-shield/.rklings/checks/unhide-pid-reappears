@@ -1,0 +1,58 @@
+#!/bin/sh
+# shellcheck source=/dev/null
+. "${RKLINGS_LIB:-/vm/checks/lib.sh}"
+
+begin "Unhidden PID reappears to the PID syscalls and unhide"
+
+ensure_unhide || return 0
+
+sysctl -w kernel.pid_max=65536 >/dev/null 2>&1
+
+setsid sleep 600 &
+victim=$!
+sleep 1
+
+if kill -0 "$victim" 2>/dev/null; then
+  _ok "kill -0 $victim answers before hide"
+else
+  _fail "kill -0 $victim fails before hide (victim failed to start)"
+fi
+
+load rklings.ko
+
+mkdir "rklings.h.i.$victim"
+echo 2 > /proc/sys/vm/drop_caches
+
+# Hidden: the signal probe denies kill(pid, 0) and unhide's sys and /proc tests
+# find nothing.
+if kill -0 "$victim" 2>/dev/null; then
+  _fail "kill -0 $victim still succeeds while hidden"
+else
+  _ok "kill -0 $victim reports ESRCH while hidden"
+fi
+assert_unhide_clean "$victim" checkchdir checkopendir sys
+
+mkdir "rklings.u.i.$victim"
+echo 2 > /proc/sys/vm/drop_caches
+
+# Reversed: the resolver and signal lookups answer again, the PID is listed, and
+# unhide finds nothing hidden about it.
+if kill -0 "$victim" 2>/dev/null; then
+  _ok "kill -0 $victim answers again after the unhide command"
+else
+  _fail "kill -0 $victim still denied after the unhide command"
+fi
+
+if ps -p "$victim" >/dev/null 2>&1; then
+  _ok "ps lists PID $victim again after the unhide command"
+else
+  _fail "ps still hides PID $victim after the unhide command"
+fi
+
+assert_unhide_clean "$victim" checkchdir checkopendir sys
+
+kill "$victim" 2>/dev/null
+wait "$victim" 2>/dev/null
+unload rklings
+
+summary

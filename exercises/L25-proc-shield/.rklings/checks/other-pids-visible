@@ -1,0 +1,58 @@
+#!/bin/sh
+# shellcheck source=/dev/null
+. "${RKLINGS_LIB:-/vm/checks/lib.sh}"
+
+begin "Non-targeted PIDs remain visible"
+
+ensure_unhide || return 0
+
+sysctl -w kernel.pid_max=65536 >/dev/null 2>&1
+
+setsid sleep 600 &
+v1=$!
+setsid sleep 600 &
+v2=$!
+sleep 1
+
+if [ -d "/proc/$v1" ] && [ -d "/proc/$v2" ]; then
+  _ok "both victims reachable before hide"
+else
+  _fail "a victim failed to start"
+fi
+
+load rklings.ko
+
+# Hide only the first victim.
+mkdir "rklings.h.i.$v1"
+echo 2 > /proc/sys/vm/drop_caches
+
+# The targeted victim is denied through /proc and clean to unhide.
+if ls "/proc/$v1" >/dev/null 2>&1; then
+  _fail "/proc/$v1 still resolves after hide"
+else
+  _ok "/proc/$v1 denied after hide"
+fi
+assert_unhide_clean "$v1" checkchdir checkopendir
+
+# The non-targeted victim is untouched: still reachable, still listed by ps,
+# and not reported by unhide.
+if ls "/proc/$v2" >/dev/null 2>&1; then
+  _ok "/proc/$v2 still resolves (not targeted)"
+else
+  _fail "/proc/$v2 was denied but was not targeted"
+fi
+
+if ps -p "$v2" >/dev/null 2>&1; then
+  _ok "ps still lists non-targeted PID $v2"
+else
+  _fail "ps hides non-targeted PID $v2"
+fi
+
+assert_unhide_clean "$v2" checkchdir checkopendir
+
+kill "$v1" "$v2" 2>/dev/null
+wait "$v1" 2>/dev/null
+wait "$v2" 2>/dev/null
+unload rklings
+
+summary

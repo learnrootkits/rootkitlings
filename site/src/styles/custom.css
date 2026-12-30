@@ -1,0 +1,273 @@
+/* Rootkitlings. Same fonts, colours and shapes as learnrootkits.com: white, black and one red, square corners, lines in ink. */
+@font-face { font-family: Figtree; src: url(/fonts/figtree.woff2) format('woff2'); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: 'Source Code Pro'; src: url(/fonts/source-code-pro.woff2) format('woff2'); font-weight: 400 600; font-display: swap; }
+
+/* Starlight's greys go from the text (white) to the page (black), and turn around in the light theme.
+   Lines and text are ink, and nothing is filled with grey, so most of them are one of the two ends. */
+:root, :root[data-theme='light'] {
+	--sl-font: Figtree, system-ui, sans-serif;
+	--sl-font-mono: 'Source Code Pro', ui-monospace, monospace;
+
+	--sl-color-gray-1: var(--sl-color-white);
+	--sl-color-gray-2: var(--sl-color-white);
+	--sl-color-gray-4: var(--sl-color-gray-3);
+	--sl-color-gray-5: var(--line);
+	--sl-color-gray-6: var(--sl-color-black);
+	--sl-color-gray-7: var(--sl-color-black);
+	--sl-color-bg-nav: var(--sl-color-black);
+	--sl-color-bg-sidebar: var(--sl-color-black);
+	--sl-color-bg-inline-code: transparent;
+	--sl-color-hairline: var(--sl-color-white);
+	--sl-color-hairline-light: var(--sl-color-white);
+	--sl-color-hairline-shade: var(--sl-color-white);
+	--sl-color-accent-low: var(--sl-color-black);
+	--sl-color-accent-high: var(--sl-color-accent);
+	--sl-color-text-accent: var(--sl-color-accent);
+	--sl-shadow-sm: none;
+	--sl-shadow-md: none;
+	--sl-shadow-lg: none;
+	--sl-menu-button-size: 2.5rem;
+}
+/* --red fills a shape. The accent is the red of small text and links, which is lighter on the dark page. */
+:root {
+	--sl-color-white: #f2f0ee;
+	--sl-color-gray-3: #b3b1b3;
+	--sl-color-black: #15161a;
+	--sl-color-accent: #f2736a;
+	--red: #d2423a;
+	/* Ink is for text and boxes that matter. --line is for the frames and rows around text, --panel for what holds other things. */
+	--line: #77767b;
+	--panel: #1f2026;
+
+	/* syntax colours in terminal listings */
+	--t-prog: #82aaff;
+	--t-hide: #5cc8a8;
+	--t-keep: #b99bf0;
+}
+:root[data-theme='light'] {
+	--sl-color-white: #1b1d22;
+	--sl-color-gray-3: #5a5b62;
+	--sl-color-black: #fff;
+	--sl-color-accent: #c8372f;
+	--red: #c8372f;
+	--line: #8b8c93;
+	--panel: #f4f4f5;
+
+	--t-prog: #3b61b0;
+	--t-hide: #137a5c;
+	--t-keep: #6f45b8;
+}
+::selection { background: var(--red); color: #fff; }
+:focus-visible { outline: 3px solid var(--sl-color-accent); outline-offset: 3px; }
+
+/* The header. The links stay in it on a phone, so the menu doesn't repeat them. */
+.header > .right-group { display: flex; gap: 0 clamp(0rem, 1.5vw, 1.5rem); }
+.header .social-icons { gap: clamp(0rem, 1.8vw, 1.75rem); }
+.header .social-icons::after, .mobile-preferences { display: none; }
+@media (max-width: 26rem) { .header > .right-group, .header .social-icons { gap: 0; } }
+@media (max-width: 24rem) { .header .social-icons a:first-child { display: none; } }
+.page > .header { border-bottom-width: 2px; }
+.page > .sidebar .sidebar-pane { border-inline-end-width: 2px; }
+.page .right-sidebar { border-inline-start-width: 2px; }
+.sl-menu-button { align-items: center; justify-content: center; border-radius: 0 !important; background: var(--sl-color-white) !important; color: var(--sl-color-black) !important; }
+/* Pages without a sidebar are as wide as the home page of learnrootkits.com, and their header is a part of the page. */
+:root:not([data-has-sidebar]) { --sl-content-width: 70rem; --sl-content-pad-x: 1.25rem; }
+:root:not([data-has-sidebar]) .page > .header { position: absolute; border: 0; padding-inline: max(var(--sl-content-pad-x), calc((100% - 70rem) / 2)); }
+:root:not([data-has-sidebar]) .sl-container { margin-inline: auto; }
+@media (max-width: 50rem) {
+	.page > .header > .header { gap: 0; }
+	.page > .header > .header > :nth-child(2) { margin-inline-start: auto; }
+	:root[data-has-sidebar] .page > .header { padding-inline-end: calc(var(--sl-nav-pad-x) + var(--sl-menu-button-size) + 0.25rem); }
+}
+
+/* Search */
+button[data-open-modal] { border-radius: 0 !important; color: var(--sl-color-white) !important; }
+@media (max-width: 49.99rem) { button[data-open-modal] { justify-content: center; width: 2.5rem; padding: 0; } }
+@media (min-width: 50rem) { button[data-open-modal] { border-width: 2px !important; } }
+button[data-open-modal] > kbd { padding: 0; background: none; color: var(--sl-color-gray-3); }
+site-search dialog { border: 4px solid var(--sl-color-white) !important; border-radius: 0 !important; }
+site-search dialog::backdrop { background: color-mix(in srgb, var(--sl-color-black) 75%, transparent); backdrop-filter: none; }
+#starlight__search { --pagefind-ui-border-radius: 0; --pagefind-ui-border-width: 2px; --pagefind-ui-tag: transparent; }
+#starlight__search mark { background: none; color: var(--sl-color-accent); font-weight: 700; }
+
+/* Sidebar, and the table of contents */
+.sidebar-content a { border-radius: 0; }
+.sidebar-content ul ul li { margin-inline-start: 0.5rem; padding-inline-start: 0; }
+.sidebar-content ul ul a { padding-inline-start: 0.75rem; }
+.sidebar-content a:hover { color: var(--sl-color-accent); }
+.sidebar-content a[aria-current='page']:is(*, :hover, :focus) { background: none; box-shadow: inset 3px 0 var(--red); font-weight: 700; color: var(--sl-color-accent); }
+@media (max-width: 49.99rem), (pointer: coarse) { .sidebar-content :is(a, summary) { display: flex; align-items: center; min-height: 2.5rem; } }
+starlight-toc h2 { font-weight: 700; }
+:is(starlight-toc, mobile-starlight-toc) a:hover { color: var(--sl-color-accent) !important; }
+:is(starlight-toc, mobile-starlight-toc) a[aria-current='true'] { font-weight: 600; color: var(--sl-color-accent) !important; }
+mobile-starlight-toc :is(nav, summary) { border-color: var(--sl-color-white); }
+mobile-starlight-toc nav { border-top-width: 2px !important; }
+mobile-starlight-toc .dropdown { border-top: 0 !important; }
+mobile-starlight-toc details[open] .dropdown { border-bottom: 2px solid var(--sl-color-white) !important; }
+mobile-starlight-toc .toggle { border-radius: 0 !important; }
+
+/* Text */
+/* The mission opens an exercise */
+.sl-markdown-content > p:first-child { font-size: 1.25rem; line-height: 1.55; text-wrap: pretty; }
+/* The place of a TODO in its file */
+.sl-markdown-content .level-h3 + p:has(> code:only-child) code { font-weight: 400; color: var(--sl-color-gray-3); }
+h1#_top { font-weight: 800; letter-spacing: -0.035em; text-wrap: balance; }
+.sl-markdown-content { line-height: 1.7; }
+.sl-markdown-content :is(h2, h3, h4):not(:where(.not-content *)) { font-weight: 700; letter-spacing: -0.02em; }
+.sl-markdown-content :is(h2, .level-h2):not(:where(.not-content *)) { font-size: 1.6rem; }
+.sl-markdown-content * + .sl-heading-wrapper.level-h2 { margin-top: 2.75rem; }
+.sl-markdown-content :is(h3, .level-h3):not(:where(.not-content *)) { font-size: 1.25rem; }
+.sl-markdown-content a:not(:where(.not-content *)) { text-underline-offset: 0.2em; }
+/* Code in a sentence: bold, with no frame, because a page has dozens */
+.sl-markdown-content code:not(:where(.not-content *, pre *)) { margin: 0; padding: 0; background: none; font-size: 0.92em; font-weight: 600; overflow-wrap: anywhere; }
+.sl-markdown-content blockquote:not(:where(.not-content *)) { padding: 1rem 1.25rem; border: 1px solid var(--line); }
+
+/* Heading links: a quiet # instead of the link icon */
+.sl-markdown-content .sl-heading-wrapper { --sl-anchor-icon-size: 0.6em; --sl-anchor-icon-gap: 0.35em; }
+.sl-markdown-content .sl-anchor-icon > svg { display: none; }
+.sl-markdown-content .sl-anchor-icon::before { content: '#'; font-weight: 400; }
+.sl-markdown-content .sl-anchor-link { color: var(--sl-color-gray-3); text-decoration: none; }
+.sl-markdown-content .sl-anchor-link:is(:hover, :focus-visible) { color: var(--sl-color-accent); }
+
+/* Expressive Code adds the width of the border to its radius. */
+.expressive-code * { border-radius: 0 !important; }
+/* A terminal has its title and the copy button in the bar, where the button never covers the text, and no window buttons. */
+.expressive-code .frame.is-terminal .header { min-height: 2.75rem; display: flex; align-items: center; justify-content: center; }
+.expressive-code .frame.is-terminal .header::before { display: none; }
+.expressive-code .frame.is-terminal .copy { z-index: 2; inset-block-start: calc(1.375rem + 1px); inset-inline-end: 0.25rem; translate: 0 -50%; }
+.expressive-code .frame.is-terminal .copy button *, .expressive-code .frame.is-terminal .copy button::before { border: 0 !important; }
+.expressive-code .frame.is-terminal .copy button { background: none; }
+/* Elsewhere, the lines stop before the button on a phone. */
+@media (max-width: 40rem) { .expressive-code .frame:not(.is-terminal) pre > code { padding-inline-end: 4rem; } }
+
+/* Asides: the icon and the title tell them apart */
+.starlight-aside { --sl-color-asides-text-accent: var(--sl-color-white) !important; --sl-color-asides-border: var(--line) !important; border: 1px solid var(--line); background: var(--panel) !important; }
+
+/* Tables: a frame, and a line between the rows */
+.sl-markdown-content table:not(:where(.not-content *)) { display: table; width: 100%; margin-block: 1.75rem; border: 1px solid var(--line); border-collapse: collapse; }
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) { padding: 0.65rem 1rem !important; line-height: 1.6; }
+.sl-markdown-content th:not(:where(.not-content *)) { background: var(--panel); font-weight: 700; }
+.sl-markdown-content td:first-child code:not(:where(.not-content *)) { white-space: nowrap; }
+/* On a phone, and next to an open sidebar, there is little room: a wide table scrolls in its frame. */
+@media (max-width: 40rem), (min-width: 50rem) and (max-width: 64rem) {
+	.sl-markdown-content table:not(:where(.not-content *)) { display: block; width: fit-content; max-width: 100%; overflow-x: auto; }
+}
+@media (max-width: 40rem) {
+	.sl-markdown-content td:first-child code:not(:where(.not-content *)) { white-space: normal; overflow-wrap: anywhere; }
+	.sl-markdown-content td:first-child:has(code):not(:where(.not-content *)) { min-width: 12rem; }
+}
+
+/* Diagrams: drawn by diagrams.mjs. Three levels: grey holds things, white boxes are the things, and a thick red
+   outline is your code or the rootkit, and nothing else. No text is on red.
+   Each has two versions, and the column decides which one shows. */
+.dg { margin: 2rem 0; container-type: inline-size; }
+.dg svg { display: block; width: 100%; height: auto; }
+.dg .narrow { max-width: 25rem; margin-inline: auto; }
+@container (width < 34rem) { .dg .wide { display: none; } }
+@container (width >= 34rem) { .dg .narrow { display: none; } }
+.dg figcaption { margin-top: 0.75rem; font-size: 0.875rem; line-height: 1.6; color: var(--sl-color-gray-3); }
+.dg text { font-family: var(--sl-font); font-size: 15px; fill: var(--sl-color-white); }
+.dg .name { font-size: 17px; font-weight: 700; }
+.dg .code { font-family: var(--sl-font-mono); }
+.dg .name.code { font-size: 15px; font-weight: 600; }
+.dg .mid { text-anchor: middle; }
+.dg .end { text-anchor: end; }
+.dg .over { paint-order: stroke; stroke: var(--sl-color-black); stroke-width: 6px; }
+.dg .band { font-weight: 700; fill: var(--sl-color-gray-3); }
+.dg .zone { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+.dg .data { fill: var(--panel); stroke: var(--sl-color-white); stroke-width: 1.5; }
+.dg .kern { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+.dg .node { fill: var(--sl-color-black); stroke: var(--sl-color-white); stroke-width: 1.5; }
+.dg .focal { fill: var(--sl-color-black); stroke: var(--sl-color-accent); stroke-width: 3.5; }
+.dg .name.on { fill: var(--sl-color-accent); }
+.dg .wire { fill: none; stroke: var(--sl-color-white); stroke-width: 1.5; }
+.dg marker path { fill: var(--sl-color-white); }
+.dg .back { stroke-dasharray: 5 4; }
+.dg .life { stroke: var(--sl-color-gray-3); stroke-dasharray: 3 4; }
+.dg .no { fill: none; stroke: var(--sl-color-white); stroke-width: 3; }
+
+/* File trees */
+.files { margin: 1.5rem 0; padding: 0.9rem 1.25rem 1rem; border: 1px solid var(--line); font-family: var(--sl-font-mono); font-size: var(--sl-text-sm); }
+.files p { margin: 0 0 0.4rem; color: var(--sl-color-gray-3); overflow-wrap: anywhere; }
+.files ul { margin: 0; padding: 0; list-style: none; }
+.files ul ul { margin-inline-start: 0.5rem; padding-inline-start: 1.1rem; border-inline-start: 1px solid var(--line); }
+.files li { padding-block: 0.15rem; color: var(--sl-color-white); }
+.files svg { display: inline-block; width: 1.05rem; height: 1.05rem; margin-inline-end: 0.5rem; vertical-align: -0.2rem; }
+.files a { color: inherit; text-underline-offset: 0.25em; }
+.files a:hover { color: var(--sl-color-accent); }
+/* The files that the learner writes */
+.edit { margin-inline-start: 0.6rem; padding: 0.05rem 0.4rem; background: var(--red); color: #fff; font: 600 var(--sl-text-xs) var(--sl-font); }
+
+/* The overview of the TODOs */
+.todos { counter-reset: todo; margin: 1.5rem 0; padding: 0; list-style: none; border: 1px solid var(--line); }
+.todos li { counter-increment: todo; display: grid; grid-template-columns: 1.5rem 1fr auto; gap: 0.75rem; align-items: baseline; padding: 0.55rem 1.25rem; }
+.todos li + li { border-top: 1px solid var(--line); }
+.todos li::before { content: counter(todo); font-weight: 700; }
+.todos a { color: var(--sl-color-white); text-decoration: none; }
+.todos a:hover { color: var(--sl-color-accent); text-decoration: underline; }
+.todos code { font-family: var(--sl-font-mono); font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); overflow-wrap: anywhere; }
+@media (max-width: 40rem) { .todos li { grid-template-columns: 1.5rem 1fr; } .todos code { grid-column: 2; } }
+
+/* What the finished rootkit is made of, on the P00 page */
+.built { columns: 2 18rem; column-gap: 2.5rem; margin: 1.75rem 0; }
+.built section { break-inside: avoid; margin-bottom: 1.75rem; }
+.built h3 { font-size: var(--sl-text-base); }
+.built ul { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.built li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.35rem 0; border-top: 1px solid var(--line); font-size: var(--sl-text-sm); }
+.built a { font-family: var(--sl-font-mono); color: var(--sl-color-accent); }
+
+/* Previous and next */
+.pagination-links a { border: 1px solid var(--line) !important; border-radius: 0 !important; color: var(--sl-color-gray-3) !important; }
+.pagination-links .link-title { font-size: 1.25rem; font-weight: 700; }
+.pagination-links svg { color: var(--sl-color-white); }
+.pagination-links a:hover { border-color: var(--red) !important; }
+.pagination-links a:hover :is(svg, .link-title) { color: var(--sl-color-accent); }
+
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } }
+
+/* The first page is one screen: nothing below its own footer */
+[data-has-hero] :is(.sl-markdown-content:not(:has(*)), .main-pane footer.sl-flex) { display: none; }
+[data-has-hero] main { padding-bottom: 0; }
+[data-has-hero] main > .content-panel { padding-block: clamp(0.5rem, 2vh, 1.5rem) 0.75rem; }
+
+/* Exercise workspace and solution gate (markup from sync.mjs, behaviour from /rk-exercise.js). */
+.sl-markdown-content .rk-ws { margin: 1rem 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.rk-ws-head { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.85rem; border-bottom: 1px solid var(--line); background: var(--sl-color-black); font-size: 0.8rem; font-weight: 600; }
+.rk-ws-head .rk-ws-note { margin-left: auto; font-weight: 400; font-size: 0.74rem; color: var(--sl-color-gray-3); }
+.rk-ws-body { display: grid; grid-template-columns: minmax(150px, 210px) 1fr; }
+.rk-tree { list-style: none; margin: 0; padding: 0.45rem; border-right: 1px solid var(--line); background: var(--sl-color-black); min-width: 0; }
+.rk-tree li { margin: 0; padding: 0; }
+.rk-file { display: flex; align-items: center; gap: 0.4rem; width: 100%; padding: 0.3rem 0.5rem; border: 0; border-radius: 5px; background: none; color: var(--sl-color-white); font-family: var(--sl-font-mono); font-size: 0.8rem; text-align: left; cursor: pointer; box-shadow: inset 2px 0 0 transparent; }
+.rk-file:hover { background: var(--panel); }
+.rk-file.is-active { background: var(--panel); box-shadow: inset 2px 0 0 var(--red); }
+.rk-file.is-support { color: var(--sl-color-gray-3); }
+.rk-file .rk-badge { margin-left: auto; font-family: var(--sl-font); font-size: 0.64rem; color: var(--red); border: 1px solid var(--red); border-radius: 999px; padding: 0 0.4rem; }
+.rk-panes { min-width: 0; }
+.rk-panes .rk-pane .expressive-code { margin: 0; }
+.rk-panes .rk-pane pre { border: 0 !important; border-radius: 0 !important; }
+@media (max-width: 40rem) {
+  .rk-ws-body { grid-template-columns: 1fr; }
+  .rk-tree { border-right: 0; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 0.25rem; }
+  .rk-file { width: auto; }
+}
+
+.sl-markdown-content .rk-gate { margin: 1rem 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); transition: border-color 0.2s; }
+.rk-gate.tensing { border-color: var(--red); }
+.rk-gate.breaking { animation: rk-shake 0.32s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+.rk-seal { padding: 1.3rem 1.25rem; text-align: center; }
+.rk-lock { width: 22px; height: 22px; stroke: var(--sl-color-gray-3); stroke-width: 1.7; }
+.rk-gate.tensing .rk-lock { stroke: var(--red); }
+.rk-heavy { font-weight: 600; margin: 0.4rem 0 0.1rem; }
+.rk-warn { color: var(--sl-color-gray-3); font-size: 0.86rem; margin: 0 0 1rem; }
+.rk-hold { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 230px; padding: 0.7rem 1.4rem; border: 1px solid var(--red); border-radius: 6px; background: transparent; color: var(--sl-color-white); font: inherit; font-weight: 600; font-size: 0.92rem; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; overflow: hidden; }
+.rk-hold:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.rk-fill { position: absolute; inset: 0; width: 0; background: var(--red); z-index: 0; }
+.rk-hold.spring .rk-fill { transition: width 0.25s ease-out; }
+.rk-txt { position: relative; z-index: 1; mix-blend-mode: difference; color: #fff; }
+.rk-hint { color: var(--sl-color-gray-3); font-size: 0.78rem; margin: 0.75rem 0 0; }
+.rk-revealed { padding: 1.1rem 1.25rem; }
+.rk-tag { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.74rem; color: var(--red); border: 1px solid var(--red); border-radius: 999px; padding: 0.15rem 0.6rem; margin: 0 0 0.6rem; }
+.rk-sub { color: var(--sl-color-gray-3); font-size: 0.86rem; margin: 0 0 0.85rem; }
+.rk-revealed .rk-pane + .rk-pane { margin-top: 0.75rem; }
+@keyframes rk-shake { 10%, 90% { transform: translateX(-1px); } 20%, 80% { transform: translateX(2px); } 30%, 50%, 70% { transform: translateX(-4px); } 40%, 60% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .rk-gate.breaking { animation: none; } .rk-hold.spring .rk-fill { transition: width 0.08s linear; } }

